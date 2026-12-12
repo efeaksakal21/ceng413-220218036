@@ -1,0 +1,6 @@
+bootstrap_url: "https://vibehub-okan-university.atptech.services/api/v1/agent/bootstrap"
+last_etag: "\"vibehub-agent-139\""
+last_content_version: 139
+last_breaking_ack: 139
+last_entry_prompt_version: 139
+last_fetched_at: "2026-12-12T07:34:42.545911+00:00"

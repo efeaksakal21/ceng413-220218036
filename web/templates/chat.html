@@ -1,0 +1,24 @@
+{{define "content"}}
+<section class="wrap page">
+  <h1>{{.T "chat.title"}}</h1>
+  {{if .ChatEnabled}}
+    <p class="lead-dark">{{.T "chat.lead"}} <span class="muted">· {{.T "chat.model"}}: {{.ChatModel}}</span></p>
+    <div class="chat" id="chat"
+         data-you="{{.T "chat.you"}}" data-bot="{{.T "chat.bot"}}"
+         data-thinking="{{.T "chat.thinking"}}" data-error="{{.T "chat.error"}}">
+      <ol class="chat-log" id="chat-log" aria-live="polite"></ol>
+      <form class="chat-form" id="chat-form">
+        <label class="sr-only" for="chat-input">{{.T "chat.placeholder"}}</label>
+        <textarea id="chat-input" name="q" rows="2" maxlength="4000" placeholder="{{.T "chat.placeholder"}}" required></textarea>
+        <button class="btn" type="submit">{{.T "chat.send"}}</button>
+      </form>
+    </div>
+    <script src="/static/js/chat.js" defer></script>
+  {{else}}
+    <div class="notice notice-off" role="status">
+      <strong>{{.T "chat.notconf"}}</strong>
+      <p>{{.T "chat.notconf.p"}}</p>
+    </div>
+  {{end}}
+</section>
+{{end}}

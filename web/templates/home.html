@@ -1,0 +1,50 @@
+{{define "content"}}
+<section class="hero">
+  <img class="hero-img" src="/static/img/pcb-hero.svg" alt="{{.T "hero.alt"}}" width="1600" height="700">
+  <div class="hero-shade" aria-hidden="true"></div>
+  <div class="wrap hero-inner">
+    <p class="kicker">{{.T "hero.kicker"}}</p>
+    <h1>{{.T "hero.title"}}</h1>
+    <p class="lead">{{.T "hero.lead"}}</p>
+    <p class="hero-cta">
+      <a class="btn" href="/chat">{{.T "hero.cta.chat"}}</a>
+      <a class="btn btn-outline" href="/app">{{.T "hero.cta.app"}}</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap intro-grid">
+  <div class="intro" id="about">
+    <h2>{{.T "about.title"}}</h2>
+    <p>{{.T "about.p1"}}</p>
+    <p class="muted">{{.T "about.p2"}}</p>
+  </div>
+  <aside class="console" aria-labelledby="console-title">
+    <div class="console-bar">
+      <span class="dot dot-r" aria-hidden="true"></span><span class="dot dot-y" aria-hidden="true"></span><span class="dot dot-g" aria-hidden="true"></span>
+      <span id="console-title" class="console-title">ceng@vitrin:~$ {{.T "console.title"}}</span>
+      <span class="live" aria-hidden="true">● LIVE</span>
+    </div>
+    <ol class="console-feed" id="console-feed" data-lines="{{.ConsoleLines}}" aria-live="off"></ol>
+    <p class="console-note">{{.T "console.note"}}</p>
+  </aside>
+</section>
+
+<section class="band" id="areas">
+  <div class="wrap">
+    <h2>{{.T "areas.title"}}</h2>
+    <ul class="cards">
+      <li class="card"><span class="card-ix">01</span>{{.T "area.embedded"}}</li>
+      <li class="card"><span class="card-ix">02</span>{{.T "area.software"}}</li>
+      <li class="card"><span class="card-ix">03</span>{{.T "area.ai"}}</li>
+      <li class="card"><span class="card-ix">04</span>{{.T "area.security"}}</li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap two-col">
+  <div id="labs"><h2>{{.T "labs.title"}}</h2><p>{{.T "labs.p"}}</p></div>
+  <div id="projects"><h2>{{.T "projects.title"}}</h2><p>{{.T "projects.p"}}</p></div>
+</section>
+<script src="/static/js/console.js" defer></script>
+{{end}}

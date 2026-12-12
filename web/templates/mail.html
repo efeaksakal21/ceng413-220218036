@@ -1,0 +1,33 @@
+{{define "content"}}
+<section class="wrap page narrow">
+  <h1>{{.T "mail.title"}}</h1>
+  {{if .MailEnabled}}
+    <p class="lead-dark">{{.T "mail.lead"}}</p>
+    {{if .Flash}}<div class="notice notice-{{.FlashKind}}" role="status">{{.T .Flash}}</div>{{end}}
+    <form class="form" method="post" action="/mail">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="hp" aria-hidden="true"><label for="website">{{.T "mail.honeypot"}}</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <label for="name">{{.T "mail.name"}}</label>
+      <input id="name" name="name" maxlength="100" required autocomplete="name" value="{{.Form.Name}}">
+      <label for="email">{{.T "mail.email"}}</label>
+      <input id="email" name="email" type="email" maxlength="254" required autocomplete="email" value="{{.Form.Email}}">
+      <label for="message">{{.T "mail.message"}}</label>
+      <textarea id="message" name="message" rows="6" minlength="10" maxlength="4000" required>{{.Form.Message}}</textarea>
+      <button class="btn" type="submit">{{.T "mail.send"}}</button>
+    </form>
+  {{else}}
+    <div class="notice notice-off" role="status">
+      <strong>{{.T "mail.disabled"}}</strong>
+      <p>{{.T "mail.disabled.p"}}</p>
+    </div>
+    <form class="form is-disabled" aria-disabled="true">
+      <fieldset disabled>
+        <label for="name">{{.T "mail.name"}}</label><input id="name">
+        <label for="email">{{.T "mail.email"}}</label><input id="email" type="email">
+        <label for="message">{{.T "mail.message"}}</label><textarea id="message" rows="4"></textarea>
+        <button class="btn" type="button">{{.T "mail.send"}}</button>
+      </fieldset>
+    </form>
+  {{end}}
+</section>
+{{end}}
