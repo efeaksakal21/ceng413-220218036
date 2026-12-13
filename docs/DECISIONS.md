@@ -11,3 +11,6 @@
 - **2026-12-12 · Mail recipient from `CONTACT_TO`.** The gateway needs a `to` address; without it
   the form shows as disabled even if `VK_MAIL_*` is present.
 - **2026-12-12 · Runtime image pinned by digest.** `alpine:3.21@sha256:…` for reproducible builds.
+- **2026-12-13 · `apk upgrade` in the runtime stage.** The pinned digest ships packages that later
+  get security fixes (busybox CVE-2026-140044 blocked the image-scan gate). Upgrading at build time
+  keeps the digest pin while pulling patched packages.
