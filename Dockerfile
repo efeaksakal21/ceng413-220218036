@@ -11,7 +11,8 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server .
 
 FROM alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
-RUN apk add --no-cache ca-certificates
+# Pull security fixes published after the pinned base image (e.g. busybox, zlib CVEs).
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 COPY --from=build /out/server /app/server
 USER 65532:65532
 EXPOSE 8080
