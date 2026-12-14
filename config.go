@@ -97,6 +97,12 @@ func (c Config) MailGatewayLinked() bool { return c.MailToken != "" && c.MailURL
 
 func (c Config) MailEnabled() bool { return c.MailGatewayLinked() && len(c.ContactTo) > 0 }
 
+// ChatAvailable and MailAvailable gate the features that spend AI budget or send
+// mail: without SSO anyone could call them, so they stay off until SSO is on.
+func (c Config) ChatAvailable() bool { return c.LLMEnabled() && c.AuthEnabled() }
+
+func (c Config) MailAvailable() bool { return c.MailEnabled() && c.AuthEnabled() }
+
 func (c Config) hasEnv(name string) bool { return slices.Contains(c.envNames, name) }
 
 func (c Config) envWithPrefix(prefix string) []string {

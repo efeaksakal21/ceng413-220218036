@@ -47,7 +47,7 @@ func csrfToken(w http.ResponseWriter, r *http.Request) string {
 
 func (a *App) handleMailPage(w http.ResponseWriter, r *http.Request) {
 	d := pageData{Title: "mail.title", Active: "mail"}
-	if a.cfg.MailEnabled() {
+	if a.cfg.MailAvailable() {
 		d.CSRF = csrfToken(w, r)
 	}
 	a.render(w, r, http.StatusOK, "mail.html", d)
@@ -55,7 +55,7 @@ func (a *App) handleMailPage(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleMailSubmit(w http.ResponseWriter, r *http.Request) {
 	d := pageData{Title: "mail.title", Active: "mail"}
-	if !a.cfg.MailEnabled() {
+	if !a.cfg.MailAvailable() {
 		a.render(w, r, http.StatusServiceUnavailable, "mail.html", d)
 		return
 	}

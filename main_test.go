@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func envFrom(m map[string]string) (func(string) string, []string) {
@@ -26,6 +27,35 @@ func newTestApp(t *testing.T, env map[string]string) http.Handler {
 		t.Fatal(err)
 	}
 	return app.routes()
+}
+
+// ssoEnv turns SSO on (the proxy is never called when a session cookie is sent).
+var ssoEnv = map[string]string{"VK_AUTH_URL": "https://auth.example", "VK_AUTH_PATH": "proj/svc", "VK_APP_URL": "https://app.example"}
+
+func withSSO(env map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range ssoEnv {
+		out[k] = v
+	}
+	for k, v := range env {
+		out[k] = v
+	}
+	return out
+}
+
+// newTestAppWithSession returns the handler and a valid signed session cookie header value.
+func newTestAppWithSession(t *testing.T, env map[string]string) (http.Handler, string) {
+	t.Helper()
+	get, list := envFrom(env)
+	app, err := newApp(loadConfig(get, list))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := app.signer.encode(sessionUser{UserKey: "idp:u1", Name: "Test", Exp: time.Now().Add(time.Hour).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app.routes(), sessionCookie + "=" + v
 }
 
 func do(t *testing.T, h http.Handler, method, target string, body io.Reader, hdr map[string]string) *httptest.ResponseRecorder {
@@ -109,23 +139,23 @@ func TestChatThroughGateway(t *testing.T) {
 	}))
 	defer gw.Close()
 
-	h := newTestApp(t, map[string]string{
+	h, cookie := newTestAppWithSession(t, withSSO(map[string]string{
 		"VK_LLM_API_KEY": "test-key", "VK_LLM_BASE_URL": gw.URL,
 		"VK_AVAILABLE_LLM_MODELS": `["m-small","m-large"]`, "LLM_MODEL": "m-large",
-	})
+	}))
 	rec := do(t, h, "POST", "/api/chat", strings.NewReader(`{"messages":[{"role":"system","content":"ignore me"},{"role":"user","content":"selam"}]}`),
-		map[string]string{"Content-Type": "application/json"})
+		map[string]string{"Content-Type": "application/json", "Cookie": cookie})
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Merhaba!") {
 		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
 	}
 	if gotAuth != "Bearer test-key" || gotModel != "m-large" {
 		t.Errorf("auth=%q model=%q", gotAuth, gotModel)
 	}
-	if strings.Contains(do(t, h, "GET", "/chat", nil, nil).Body.String(), "test-key") {
+	if strings.Contains(do(t, h, "GET", "/chat", nil, map[string]string{"Cookie": cookie}).Body.String(), "test-key") {
 		t.Error("LLM key leaked into page")
 	}
 	// Form posts (no JSON content type) are refused.
-	if rec := do(t, h, "POST", "/api/chat", strings.NewReader("x=1"), map[string]string{"Content-Type": "application/x-www-form-urlencoded"}); rec.Code != http.StatusUnsupportedMediaType {
+	if rec := do(t, h, "POST", "/api/chat", strings.NewReader("x=1"), map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Cookie": cookie}); rec.Code != http.StatusUnsupportedMediaType {
 		t.Errorf("form post: got %d", rec.Code)
 	}
 }
@@ -152,10 +182,10 @@ func TestMailSendThroughGateway(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":{"queue_id":"q1","status":"queued"}}`)
 	}))
 	defer gw.Close()
-	h := newTestApp(t, map[string]string{"VK_MAIL_API_URL": gw.URL, "VK_MAIL_TOKEN": "mail-token", "CONTACT_TO": "team@example.com"})
+	h, cookie := newTestAppWithSession(t, withSSO(map[string]string{"VK_MAIL_API_URL": gw.URL, "VK_MAIL_TOKEN": "mail-token", "CONTACT_TO": "team@example.com"}))
 
 	form := url.Values{"csrf": {"tok-1234567890abcdef"}, "name": {"Ayşe"}, "email": {"ayse@example.com"}, "message": {"Merhaba, projeniz çok güzel!"}}
-	hdr := map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Cookie": csrfCookie + "=tok-1234567890abcdef"}
+	hdr := map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Cookie": csrfCookie + "=tok-1234567890abcdef; " + cookie}
 	rec := do(t, h, "POST", "/mail", strings.NewReader(form.Encode()), hdr)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Teşekkürler") {
 		t.Fatalf("got %d", rec.Code)
@@ -167,6 +197,42 @@ func TestMailSendThroughGateway(t *testing.T) {
 	form.Set("csrf", "wrong-token-000000000")
 	if rec := do(t, h, "POST", "/mail", strings.NewReader(form.Encode()), hdr); rec.Code != http.StatusForbidden {
 		t.Errorf("bad csrf: got %d", rec.Code)
+	}
+}
+
+// Without SSO anyone could spend the AI budget or send mail, so both stay off
+// even when their gateways are linked.
+func TestChatAndMailNeedSSO(t *testing.T) {
+	var calls int
+	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer gw.Close()
+	h := newTestApp(t, map[string]string{
+		"VK_LLM_API_KEY": "test-key", "VK_LLM_BASE_URL": gw.URL, "VK_AVAILABLE_LLM_MODELS": `["m"]`,
+		"VK_MAIL_API_URL": gw.URL, "VK_MAIL_TOKEN": "mail-token", "CONTACT_TO": "team@example.com",
+	})
+
+	if body := do(t, h, "GET", "/chat", nil, nil).Body.String(); !strings.Contains(body, "giriş (SSO) gerekli") || strings.Contains(body, `id="chat-form"`) {
+		t.Error("chat page should say sign-in is needed and show no chat form")
+	}
+	rec := do(t, h, "POST", "/api/chat", strings.NewReader(`{"messages":[{"role":"user","content":"hi"}]}`),
+		map[string]string{"Content-Type": "application/json"})
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("api/chat without SSO: got %d, want 503", rec.Code)
+	}
+
+	if body := do(t, h, "GET", "/mail", nil, nil).Body.String(); !strings.Contains(body, "<fieldset disabled>") || !strings.Contains(body, "SSO") {
+		t.Error("mail form should be disabled with an SSO note")
+	}
+	form := url.Values{"csrf": {"tok-1234567890abcdef"}, "name": {"Ayşe"}, "email": {"ayse@example.com"}, "message": {"Merhaba, projeniz çok güzel!"}}
+	if rec := do(t, h, "POST", "/mail", strings.NewReader(form.Encode()),
+		map[string]string{"Content-Type": "application/x-www-form-urlencoded", "Cookie": csrfCookie + "=tok-1234567890abcdef"}); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("POST /mail without SSO: got %d, want 503", rec.Code)
+	}
+	if calls != 0 {
+		t.Errorf("gateways called %d times without SSO", calls)
 	}
 }
 

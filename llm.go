@@ -31,6 +31,10 @@ func (a *App) handleChatAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": translate(lang, "chat.notconf")})
 		return
 	}
+	if !a.cfg.ChatAvailable() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": translate(lang, "chat.needsso")})
+		return
+	}
 	// Requiring JSON blocks simple cross-site form posts (CORS preflight needed).
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
 		writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "expected application/json"})

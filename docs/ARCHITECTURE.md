@@ -31,10 +31,10 @@ web/static     css, js, img (original SVGs), fonts (woff2)
 | `VK_AUTH_URL`, `VK_AUTH_PATH` | no | enable SSO (platform-injected) |
 | `VK_APP_URL` | no | absolute `return_to` base (platform-injected) |
 | `SESSION_SECRET` | with SSO and >1 replica | ≥32 chars; signs session cookies. Missing → random per process |
-| `VK_LLM_API_KEY`, `VK_LLM_BASE_URL`, `VK_AVAILABLE_LLM_MODELS` | no | enable AI chat (platform-injected) |
+| `VK_LLM_API_KEY`, `VK_LLM_BASE_URL`, `VK_AVAILABLE_LLM_MODELS` | no | enable AI chat (platform-injected); chat also needs SSO |
 | `LLM_MODEL` | no | preferred model, used only if in the allowed list |
 | `VK_MAIL_API_URL`, `VK_MAIL_TOKEN` (`VK_MAIL_USER`) | no | enable mail gateway (platform-injected) |
-| `CONTACT_TO` | with mail | comma-separated recipient list for the contact form |
+| `CONTACT_TO` | with mail | comma-separated recipient list for the contact form (form also needs SSO) |
 | `DATABASE_URL`, `REDIS_URL`, `RUSTFS_*` | no | shown as linked on `/app` (values never shown) |
 
 ## Security

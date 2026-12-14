@@ -13,6 +13,7 @@ plus a course demo of deploying a stateless Go service on VibeHub.
   fake live console, short department intro.
 - AI chat (`/chat`) through the VibeHub AI gateway; shows "AI not configured" without it.
 - Contact form (`/mail`) through the VibeHub mail gateway; shown disabled without it.
+- Chat and the contact form also need SSO: with the gateway linked but SSO off they stay off.
 - Control panel (`/app`) listing linked components by env var presence, never values.
 - Optional SSO (`/login`, `/logout`) only when the platform injects `VK_AUTH_*`.
 - Turkish by default, English via `?lang=en` (remembered in a cookie).

@@ -20,9 +20,11 @@ type pageData struct {
 	User        *sessionUser
 	AuthEnabled bool
 
-	ChatEnabled bool
-	ChatModel   string
-	MailEnabled bool
+	ChatEnabled  bool
+	ChatModel    string
+	MailEnabled  bool
+	ChatNeedsSSO bool // AI gateway is set up but SSO is off
+	MailNeedsSSO bool // mail gateway is set up but SSO is off
 
 	Components   []component
 	ConsoleLines string // JSON, read by console.js from a data attribute
@@ -90,9 +92,11 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, page st
 	d.Path = r.URL.Path
 	d.User = a.currentUser(r)
 	d.AuthEnabled = a.cfg.AuthEnabled()
-	d.ChatEnabled = a.cfg.LLMEnabled()
+	d.ChatEnabled = a.cfg.ChatAvailable()
 	d.ChatModel = a.cfg.ChatModel()
-	d.MailEnabled = a.cfg.MailEnabled()
+	d.MailEnabled = a.cfg.MailAvailable()
+	d.ChatNeedsSSO = a.cfg.LLMEnabled() && !a.cfg.AuthEnabled()
+	d.MailNeedsSSO = a.cfg.MailEnabled() && !a.cfg.AuthEnabled()
 	d.Year = time.Now().Year()
 
 	var buf bytes.Buffer

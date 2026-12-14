@@ -18,7 +18,7 @@
   {{else}}
     <div class="notice notice-off" role="status">
       <strong>{{.T "mail.disabled"}}</strong>
-      <p>{{.T "mail.disabled.p"}}</p>
+      <p>{{if .MailNeedsSSO}}{{.T "mail.needsso.p"}}{{else}}{{.T "mail.disabled.p"}}{{end}}</p>
     </div>
     <form class="form is-disabled" aria-disabled="true">
       <fieldset disabled>
