@@ -17,3 +17,10 @@
 - **2026-12-14 · AI chat and contact form need SSO.** Without SSO, `/api/chat` and `/mail` are open
   to anyone and there is no rate limit that holds across replicas, so a linked gateway alone does
   not turn them on (`Config.ChatAvailable` / `MailAvailable`). Found by the VibeHub app assessment.
+- **2026-12-14 · Go memory limit from the container limit.** The pod limit is read from cgroup and
+  90% of it is set as the Go soft limit, so GC tightens before an OOM kill. `GOMEMLIMIT` overrides it.
+- **2026-12-14 · `X-Forwarded-Host` is ignored.** Without `VK_APP_URL` the SSO `return_to` uses the
+  request `Host` only; the forwarded header is client-controlled.
+- **2026-12-14 · Runtime image stays on Alpine.** A distroless image would drop busybox (the source of
+  the CVE above), but the course prompt asks for a pinned `alpine:3.21` runtime with a `/healthz`
+  HEALTHCHECK, so `apk upgrade` is kept instead.

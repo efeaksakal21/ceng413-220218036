@@ -16,6 +16,8 @@ import (
 // are set; otherwise every page is open so the first deploy works.
 
 // origin is the app's public base URL: VK_APP_URL when injected, else the request host.
+// X-Forwarded-Host is ignored: a client can set it freely, and it would end up in the
+// SSO return_to address.
 func (a *App) origin(r *http.Request) string {
 	if a.cfg.AppURL != "" {
 		return a.cfg.AppURL
@@ -24,8 +26,7 @@ func (a *App) origin(r *http.Request) string {
 	if isHTTPS(r) {
 		scheme = "https"
 	}
-	host := firstNonEmpty(r.Header.Get("X-Forwarded-Host"), r.Host)
-	return scheme + "://" + host
+	return scheme + "://" + r.Host
 }
 
 func (a *App) proxyURL(action string) string {

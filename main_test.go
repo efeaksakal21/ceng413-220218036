@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -346,5 +347,55 @@ func TestSecurityHeadersAndNotFound(t *testing.T) {
 	}
 	if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "default-src 'self'") {
 		t.Error("CSP missing")
+	}
+}
+
+// Without VK_APP_URL the SSO return address comes from the Host header only,
+// never from a client-supplied X-Forwarded-Host.
+func TestLoginIgnoresForwardedHost(t *testing.T) {
+	h := newTestApp(t, map[string]string{"VK_AUTH_URL": "https://auth.example", "VK_AUTH_PATH": "proj/svc"})
+	req := httptest.NewRequest("GET", "/app", nil)
+	req.Host = "app.example"
+	req.Header.Set("Accept", "text/html")
+	req.Header.Set("X-Forwarded-Host", "evil.example")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	loc := rec.Header().Get("Location")
+	if strings.Contains(loc, "evil.example") || !strings.Contains(loc, url.QueryEscape("https://app.example/app")) {
+		t.Errorf("return_to built from the wrong host: %q", loc)
+	}
+}
+
+func TestMemoryLimitFromCgroup(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, v string) string {
+		p := dir + "/" + name
+		if err := os.WriteFile(p, []byte(v), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	noEnv := func(string) string { return "" }
+	limited := write("v2", "367001600\n")
+	unlimited := write("v2max", "max\n")
+	v1unlimited := write("v1", "9223372036854771712\n")
+
+	if got, ok := memoryLimitFromCgroup(noEnv, []string{limited}); !ok || got != 367001600/10*9 {
+		t.Errorf("limited: got %d %v", got, ok)
+	}
+	if _, ok := memoryLimitFromCgroup(noEnv, []string{dir + "/missing", unlimited}); ok {
+		t.Error("v2 max should mean no limit")
+	}
+	if _, ok := memoryLimitFromCgroup(noEnv, []string{v1unlimited}); ok {
+		t.Error("v1 huge value should mean no limit")
+	}
+	if _, ok := memoryLimitFromCgroup(func(k string) string {
+		if k == "GOMEMLIMIT" {
+			return "100MiB"
+		}
+		return ""
+	}, []string{limited}); ok {
+		t.Error("GOMEMLIMIT set: runtime value must win")
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 )
@@ -132,6 +133,11 @@ func main() {
 }
 
 func run() error {
+	if limit, ok := memoryLimitFromCgroup(os.Getenv, cgroupMemoryFiles); ok {
+		debug.SetMemoryLimit(limit)
+		slog.Info("go memory limit set from container limit", "bytes", limit)
+	}
+
 	cfg := loadConfig(os.Getenv, os.Environ())
 	app, err := newApp(cfg)
 	if err != nil {
