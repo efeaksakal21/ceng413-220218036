@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Projects</h1>
+  {{if .Data.ShowArchived}}<a href="/">Hide archived</a>{{else}}<a href="/?archived=1">Show archived</a>{{end}}
+</div>
+<div class="split">
+  <section>
+    {{with .Data.Projects}}
+    <ul class="cards">
+      {{range .}}
+      <li class="card{{if .Archived}} is-archived{{end}}">
+        <a href="/p/{{.ID}}"><strong>{{.Name}}</strong></a>{{if .Archived}} <span class="badge">Archived</span>{{end}}
+        {{with .Description}}<p class="muted">{{.}}</p>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{else}}<p class="empty">No projects yet. Create the first one.</p>{{end}}
+  </section>
+  <form class="form" method="post" action="/projects">
+    <h2>New project</h2>
+    {{template "csrf" .CSRF}}
+    <label for="p-name">Name</label>
+    <input id="p-name" name="name" maxlength="120" required>
+    <label for="p-desc">Description</label>
+    <textarea id="p-desc" name="description" rows="3" maxlength="5000"></textarea>
+    <button class="btn">Create project</button>
+  </form>
+</div>
+{{end}}

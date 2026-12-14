@@ -1,0 +1,91 @@
+{{define "content"}}
+{{$p := .Project}}{{$t := .Data.Test}}{{$csrf := .CSRF}}{{$base := printf "/p/%d/tests/%d" $p.ID $t.ID}}
+<p class="back"><a href="/p/{{$p.ID}}/tests">← Test cases</a></p>
+<div class="page-head">
+  <h1><span class="mono muted">T-{{$t.ID}}</span> {{$t.Title}}</h1>
+  {{template "pill" $t.Status}}
+</div>
+{{with $t.Description}}<p class="lead">{{.}}</p>{{end}}
+
+<div class="actions">
+  <form method="post" action="{{$base}}/runs" class="inline">
+    {{template "csrf" $csrf}}
+    {{if not $.User}}<label>Tester <input name="executed_by" maxlength="80" placeholder="Your name"></label>{{end}}
+    <button class="btn"{{if not .Data.Steps}} disabled title="Add a step first"{{end}}>Run this test</button>
+  </form>
+  <form method="post" action="{{$base}}/copy" class="inline">{{template "csrf" $csrf}}<button class="btn-small">Copy test case</button></form>
+</div>
+
+<div class="split">
+  <section>
+    <h2 id="steps">Steps</h2>
+    {{with .Data.Steps}}
+    <ol class="steps">
+      {{range $i, $s := .}}
+      <li class="step">
+        <div class="step-head">
+          <span class="step-no">{{$s.Position}}</span>
+          <div class="step-text"><p>{{$s.Action}}</p>{{with $s.Expected}}<p class="expected"><b>Expected:</b> {{.}}</p>{{end}}</div>
+          <div class="step-tools">
+            <form method="post" action="{{$base}}/steps/{{$s.ID}}/move">{{template "csrf" $csrf}}<input type="hidden" name="dir" value="up"><button class="icon" aria-label="Move step {{$s.Position}} up"{{if eq $i 0}} disabled{{end}}>↑</button></form>
+            <form method="post" action="{{$base}}/steps/{{$s.ID}}/move">{{template "csrf" $csrf}}<input type="hidden" name="dir" value="down"><button class="icon" aria-label="Move step {{$s.Position}} down"{{if eq (add $i 1) (len $.Data.Steps)}} disabled{{end}}>↓</button></form>
+            <form method="post" action="{{$base}}/steps/{{$s.ID}}/delete">{{template "csrf" $csrf}}<button class="icon danger" aria-label="Delete step {{$s.Position}}">×</button></form>
+          </div>
+        </div>
+        <details><summary>Edit step</summary>
+          <form method="post" action="{{$base}}/steps/{{$s.ID}}" class="form-plain">
+            {{template "csrf" $csrf}}
+            <label>Action <textarea name="action" rows="2" maxlength="1000" required>{{$s.Action}}</textarea></label>
+            <label>Expected result <textarea name="expected" rows="2" maxlength="1000">{{$s.Expected}}</textarea></label>
+            <button class="btn-small">Save step</button>
+          </form>
+        </details>
+      </li>
+      {{end}}
+    </ol>
+    {{else}}<p class="empty">No steps yet. Add them in the order a tester follows them.</p>{{end}}
+
+    <form class="form" method="post" action="{{$base}}/steps">
+      <h3>Add a step</h3>
+      {{template "csrf" $csrf}}
+      <label for="s-action">Action</label>
+      <textarea id="s-action" name="action" rows="2" maxlength="1000" required></textarea>
+      <label for="s-exp">Expected result</label>
+      <textarea id="s-exp" name="expected" rows="2" maxlength="1000"></textarea>
+      <button class="btn">Add step</button>
+    </form>
+
+    <h2>Run history</h2>
+    {{with .Data.Runs}}
+    <table class="table">
+      <thead><tr><th>Run</th><th>When</th><th>By</th><th>Result</th></tr></thead>
+      <tbody>{{range .}}<tr>
+        <td><a href="{{$base}}/runs/{{.ID}}">#{{.ID}}</a></td><td>{{date .CreatedAt}}</td><td>{{or .ExecutedBy "—"}}</td><td>{{template "pill" .Status}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+    {{else}}<p class="empty">Not run yet.</p>{{end}}
+  </section>
+
+  <div class="stack">
+    <form class="form" method="post" action="{{$base}}">
+      <h2>Edit test case</h2>
+      {{template "csrf" $csrf}}
+      <label for="t-title">Title</label>
+      <input id="t-title" name="title" value="{{$t.Title}}" maxlength="200" required>
+      <label for="t-desc">Description or preconditions</label>
+      <textarea id="t-desc" name="description" rows="3" maxlength="5000">{{$t.Description}}</textarea>
+      <fieldset>
+        <legend>Covers requirements</legend>
+        {{range .Data.Requirements}}
+        <label class="check"><input type="checkbox" name="requirement_id" value="{{.ID}}"{{if has $t.RequirementIDs .ID}} checked{{end}}> <span class="mono">R-{{.ID}}</span> {{.Title}}</label>
+        {{else}}<p class="hint">No requirements in this project yet.</p>{{end}}
+      </fieldset>
+      <button class="btn">Save</button>
+    </form>
+    <form method="post" action="{{$base}}/delete" class="danger-zone">
+      {{template "csrf" $csrf}}
+      <button class="btn-small danger">Delete test case and its runs</button>
+    </form>
+  </div>
+</div>
+{{end}}

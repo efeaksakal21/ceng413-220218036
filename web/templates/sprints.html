@@ -1,0 +1,27 @@
+{{define "content"}}
+{{$p := .Project}}
+<div class="page-head"><h1>Sprints</h1></div>
+<div class="split">
+  <section>
+    {{with .Data}}
+    <table class="table">
+      <thead><tr><th>Sprint</th><th>State</th><th>Requirements</th></tr></thead>
+      <tbody>{{range .}}<tr>
+        <td><a href="/p/{{$p.ID}}/sprints/{{.ID}}">{{.Name}}</a>{{with .Goal}}<div class="muted small">{{.}}</div>{{end}}</td>
+        <td>{{template "pill" .State}}</td>
+        <td>{{template "counts" .Board}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+    {{else}}<p class="empty">No sprints yet.</p>{{end}}
+  </section>
+  <form class="form" method="post" action="/p/{{$p.ID}}/sprints">
+    <h2>New sprint</h2>
+    {{template "csrf" .CSRF}}
+    <label for="sp-name">Name</label>
+    <input id="sp-name" name="name" maxlength="120" required placeholder="Sprint 1">
+    <label for="sp-goal">Goal</label>
+    <textarea id="sp-goal" name="goal" rows="3" maxlength="2000"></textarea>
+    <button class="btn">Create sprint</button>
+  </form>
+</div>
+{{end}}

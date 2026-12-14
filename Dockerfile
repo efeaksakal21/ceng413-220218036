@@ -8,7 +8,11 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server .
+ENV CGO_ENABLED=0
+# The image is only built when vet and the unit tests pass. Database tests skip
+# here (no TEST_DATABASE_URL); run them locally as described in the README.
+RUN go vet ./... && go test ./...
+RUN GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server .
 
 FROM alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
 # Pull security fixes published after the pinned base image (e.g. busybox, zlib CVEs).

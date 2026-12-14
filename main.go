@@ -1,5 +1,6 @@
-// Command server is an unofficial student showcase for Okan University
-// Computer Engineering. Unofficial student demo. Not affiliated with Okan University.
+// Command server is a requirements, sprint and test tracker (CENG413 term
+// project): epics → requirements → test cases → steps → run results, with the
+// status of requirements and sprints derived from the latest test runs.
 package main
 
 import (
@@ -13,8 +14,11 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/efeaksakal21/ceng413-220218036/internal/store"
 )
 
 //go:embed web
@@ -28,6 +32,9 @@ type App struct {
 	signer signer
 	client *http.Client
 	static fs.FS
+
+	db    *store.Store // nil when DATABASE_URL is not set
+	ready atomic.Bool  // true once migrations have run
 }
 
 func newApp(cfg Config) (*App, error) {
@@ -47,7 +54,7 @@ func newApp(cfg Config) (*App, error) {
 		cfg:    cfg,
 		tmpl:   tmpl,
 		signer: signer{key: cfg.SessionSecret},
-		client: &http.Client{Timeout: 90 * time.Second},
+		client: &http.Client{Timeout: 15 * time.Second},
 		static: static,
 	}, nil
 }
@@ -55,31 +62,29 @@ func newApp(cfg Config) (*App, error) {
 func (a *App) routes() http.Handler {
 	root := http.NewServeMux()
 
-	// 1. Probes first: never behind auth.
+	// 1. Probes first: never behind auth. /healthz says the process is up and
+	// never touches the database; /readyz says it can serve traffic.
 	root.HandleFunc("GET /healthz", okText)
-	root.HandleFunc("GET /readyz", okText)
+	root.HandleFunc("GET /readyz", a.handleReady)
 
 	// 2. Static assets: never redirected to login.
 	files := http.StripPrefix("/static/", http.FileServerFS(a.static))
 	root.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
 		files.ServeHTTP(w, r)
 	}))
 
 	// 3. Pages: the ?code= SSO callback is exchanged before any auth gate.
 	pages := http.NewServeMux()
-	pages.HandleFunc("GET /{$}", a.handleHome)
 	pages.HandleFunc("GET /login", a.handleLogin)
 	pages.HandleFunc("GET /logout", a.handleLogout)
 	pages.HandleFunc("POST /logout", a.handleLogout)
-	pages.HandleFunc("GET /chat", a.requireUser(a.handleChatPage))
-	pages.HandleFunc("POST /api/chat", a.requireUser(a.handleChatAPI))
-	pages.HandleFunc("GET /mail", a.requireUser(a.handleMailPage))
-	pages.HandleFunc("POST /mail", a.requireUser(a.handleMailSubmit))
-	pages.HandleFunc("GET /app", a.requireUser(a.handleApp))
-	pages.HandleFunc("/", a.handleNotFound)
-	root.Handle("/", a.withCodeExchange(pages))
 
+	app := http.NewServeMux()
+	a.trackerRoutes(app)
+	pages.Handle("/", a.requireUser(a.requireDB(app).ServeHTTP))
+
+	root.Handle("/", a.withCodeExchange(a.checkCSRF(pages)))
 	return securityHeaders(accessLog(root))
 }
 
@@ -87,6 +92,40 @@ func okText(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write([]byte("ok\n"))
+}
+
+func (a *App) handleReady(w http.ResponseWriter, r *http.Request) {
+	if a.db == nil || !a.ready.Load() {
+		http.Error(w, "database not ready", http.StatusServiceUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := a.db.Ping(ctx); err != nil {
+		http.Error(w, "database not reachable", http.StatusServiceUnavailable)
+		return
+	}
+	okText(w, r)
+}
+
+// prepareDB runs the migrations, retrying while the database is still starting.
+func (a *App) prepareDB(ctx context.Context) {
+	for attempt := 1; ; attempt++ {
+		mctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err := a.db.Migrate(mctx)
+		cancel()
+		if err == nil {
+			a.ready.Store(true)
+			slog.Info("database ready")
+			return
+		}
+		slog.Warn("database migration failed; retrying", "attempt", attempt, "err", err.Error())
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(3 * time.Second):
+		}
+	}
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -138,10 +177,25 @@ func run() error {
 		slog.Info("go memory limit set from container limit", "bytes", limit)
 	}
 
-	cfg := loadConfig(os.Getenv, os.Environ())
+	cfg := loadConfig(os.Getenv)
 	app, err := newApp(cfg)
 	if err != nil {
 		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+
+	if cfg.DatabaseURL != "" {
+		db, err := store.Open(ctx, cfg.DatabaseURL, cfg.DBPoolMax)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		app.db = db
+		go app.prepareDB(ctx)
+	} else {
+		slog.Warn("DATABASE_URL is not set; pages will show a setup notice and /readyz will fail")
 	}
 
 	srv := &http.Server{
@@ -149,16 +203,13 @@ func run() error {
 		Handler:           app.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      90 * time.Second,
+		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
-	defer stop()
-
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("listening", "port", cfg.Port, "sso", cfg.AuthEnabled(), "ai", cfg.LLMEnabled(), "mail", cfg.MailEnabled())
+		slog.Info("listening", "port", cfg.Port, "sso", cfg.AuthEnabled(), "database", cfg.DatabaseURL != "", "db_pool_max", cfg.DBPoolMax)
 		errCh <- srv.ListenAndServe()
 	}()
 

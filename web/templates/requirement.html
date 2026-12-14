@@ -1,0 +1,45 @@
+{{define "content"}}
+{{$p := .Project}}{{$r := .Data.Requirement}}
+<p class="back"><a href="/p/{{$p.ID}}/requirements">← Requirements</a></p>
+<div class="page-head">
+  <h1><span class="mono muted">R-{{$r.ID}}</span> {{$r.Title}}</h1>
+  {{template "pill" $r.Status}}
+</div>
+<p class="meta">Epic <a href="/p/{{$p.ID}}/epics/{{$r.EpicID}}">{{$r.EpicTitle}}</a> · {{template "prio" $r.Priority}} · updated {{date $r.UpdatedAt}}</p>
+<div class="split">
+  <section>
+    {{with $r.Description}}<p>{{.}}</p>{{end}}
+    <h2>Acceptance criteria</h2>
+    {{with $r.Acceptance}}<ul class="criteria">{{range lines .}}{{if .}}<li>{{.}}</li>{{end}}{{end}}</ul>
+    {{else}}<p class="empty">None written yet.</p>{{end}}
+
+    <div class="page-head"><h2>Linked test cases</h2><a class="btn-small" href="/p/{{$p.ID}}/tests?req={{$r.ID}}#new">New test for this requirement</a></div>
+    {{with .Data.Tests}}
+    <table class="table">
+      <thead><tr><th>ID</th><th>Test case</th><th>Steps</th><th>Latest result</th></tr></thead>
+      <tbody>{{range .}}<tr>
+        <td class="mono">T-{{.ID}}</td><td><a href="/p/{{$p.ID}}/tests/{{.ID}}">{{.Title}}</a></td><td>{{.StepCount}}</td><td>{{template "pill" .Status}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+    {{else}}<p class="empty">No test cases cover this requirement yet, so it is waiting for tests.</p>{{end}}
+  </section>
+
+  <form class="form" method="post" action="/p/{{$p.ID}}/requirements/{{$r.ID}}">
+    <h2>Edit requirement</h2>
+    {{template "csrf" .CSRF}}
+    <label for="r-epic">Epic</label>
+    <select id="r-epic" name="epic_id" required>
+      {{range .Data.Epics}}<option value="{{.ID}}"{{if eq .ID $r.EpicID}} selected{{end}}>{{.Title}}</option>{{end}}
+    </select>
+    <label for="r-title">Title</label>
+    <input id="r-title" name="title" value="{{$r.Title}}" maxlength="200" required>
+    <label for="priority">Priority</label>
+    {{template "prioSelect" $r.Priority}}
+    <label for="r-desc">Description</label>
+    <textarea id="r-desc" name="description" rows="4" maxlength="5000">{{$r.Description}}</textarea>
+    <label for="r-acc">Acceptance criteria <span class="hint">one per line</span></label>
+    <textarea id="r-acc" name="acceptance" rows="5" maxlength="5000">{{$r.Acceptance}}</textarea>
+    <button class="btn">Save</button>
+  </form>
+</div>
+{{end}}

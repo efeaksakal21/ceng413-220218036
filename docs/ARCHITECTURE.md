@@ -1,44 +1,60 @@
 # ARCHITECTURE
 
-Single Go binary, standard library only (no third-party modules). Templates and static
-files are embedded with `//go:embed web`, so the image holds one executable.
+One Go binary. Templates and static files are embedded with `//go:embed web`; the
+database schema is embedded with `//go:embed migrations/*.sql`. All state lives in
+PostgreSQL, so any number of replicas can run.
 
 ## Layout
 ```
-main.go        server, routes, middleware, SIGTERM → 20 s graceful shutdown
-config.go      env → Config (secrets kept in memory only)
-i18n.go        TR/EN strings, language detection, console lines
-handlers.go    page rendering, control-panel component list
-auth.go        VibeHub SSO proxy: login redirect, ?code= exchange, route gate, logout
-session.go     HMAC-signed session cookie (stateless)
-llm.go         /api/chat → AI gateway (OpenAI-compatible /v1/chat/completions)
-mail.go        /mail form → mail gateway (POST, Bearer, expects 202)
-memlimit.go    Go soft memory limit = 90% of the container (cgroup) limit
-web/templates  layout + pages (html/template)
-web/static     css, js, img (original SVGs), fonts (woff2)
+main.go                     server, routes, probes, SIGTERM → 20 s graceful shutdown, DB startup
+config.go                   env → Config
+web.go                      rendering, notices, CSRF, form helpers
+tracker.go                  every tracker page and form handler
+auth.go, session.go         optional VibeHub SSO and HMAC-signed session cookie
+memlimit.go                 Go soft memory limit = 90% of the container (cgroup) limit
+internal/status             status rules (pure functions, table-tested)
+internal/store              pgx pool, migrations, all SQL
+internal/store/migrations   001_init.sql …
+internal/store/storetest    throwaway test databases for integration tests
+web/templates               layout, partials, one file per page
+web/static                  css, js/board.js, img/mark.svg, fonts (woff2)
 ```
 
+## Data model
+```
+projects ─< epics ─< requirements >─< test_cases ─< test_steps
+   │                     │                │
+   └─< sprints >─────────┘                └─< test_runs ─< step_results (one per step)
+```
+`test_case_requirements` and `sprint_requirements` are the many-to-many links.
+Status is computed on read from the latest run of each test case (`Store.testStatuses`).
+
+## Startup
+1. Read config. Without `DATABASE_URL` the server still starts: pages show a setup notice,
+   `/readyz` returns 503.
+2. Open the pool (`DB_POOL_MAX`, default 5) and run migrations in the background, retrying
+   every 3 s. A Postgres advisory lock makes concurrent replicas migrate one at a time.
+3. `/readyz` turns 200 once migrations have run and a ping succeeds.
+
 ## Request order
-1. `/healthz`, `/readyz` (no auth, no logging)
-2. `/static/*` (never redirected to login)
-3. `?code=` SSO exchange (only when SSO is on)
-4. Pages; `requireUser` gates `/chat`, `/mail`, `/app`, `/api/chat` when SSO is on.
-   HTML gets a 302 to login, API calls get 401 JSON.
+1. `/healthz` (no DB), `/readyz` (DB ping); no auth, no logging.
+2. `/static/*` (never redirected to login).
+3. CSRF check on every POST, then the `?code=` SSO exchange (only when SSO is on).
+4. Pages: `requireUser` (when SSO is on) → `requireDB` → tracker routes.
 
 ## Environment variables
 | Name | Required | Purpose |
 |---|---|---|
 | `PORT` | no (8080) | listen port |
+| `DATABASE_URL` | yes, for the app to work | PostgreSQL URL (platform-injected when the database is linked). Never logged |
+| `DB_POOL_MAX` | no (5) | max connections per replica, 1–100 |
 | `VK_AUTH_URL`, `VK_AUTH_PATH` | no | enable SSO (platform-injected) |
-| `VK_APP_URL` | no | absolute `return_to` base (platform-injected). Missing → request `Host` (never `X-Forwarded-Host`) |
+| `VK_APP_URL` | no | absolute `return_to` base. Missing → request `Host` (never `X-Forwarded-Host`) |
 | `SESSION_SECRET` | with SSO and >1 replica | ≥32 chars; signs session cookies. Missing → random per process |
-| `VK_LLM_API_KEY`, `VK_LLM_BASE_URL`, `VK_AVAILABLE_LLM_MODELS` | no | enable AI chat (platform-injected); chat also needs SSO |
-| `LLM_MODEL` | no | preferred model, used only if in the allowed list |
-| `VK_MAIL_API_URL`, `VK_MAIL_TOKEN` (`VK_MAIL_USER`) | no | enable mail gateway (platform-injected) |
-| `CONTACT_TO` | with mail | comma-separated recipient list for the contact form (form also needs SSO) |
-| `DATABASE_URL`, `REDIS_URL`, `RUSTFS_*` | no | shown as linked on `/app` (values never shown) |
-| `GOMEMLIMIT` | no | Go runtime memory limit. Missing → 90% of the container limit (`memlimit.go`) |
+| `GOMEMLIMIT` | no | Go memory limit. Missing → 90% of the container limit |
+| `TEST_DATABASE_URL` | tests only | server where tests may create and drop databases |
 
 ## Security
 CSP `default-src 'self'` (no inline scripts or styles), `nosniff`, `X-Frame-Options: DENY`.
-Access log records method, path, status only (never query strings: they can carry SSO codes).
+All SQL uses parameters. Every POST carries a CSRF token. Request bodies are capped at 64 KiB.
+Access log records method, path, status only.

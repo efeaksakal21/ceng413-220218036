@@ -1,0 +1,36 @@
+{{define "content"}}
+{{$p := .Project}}
+<div class="page-head"><h1>Test cases</h1></div>
+<div class="split">
+  <section>
+    {{with .Data.Tests}}
+    <table class="table">
+      <thead><tr><th>ID</th><th>Test case</th><th>Requirements</th><th>Steps</th><th>Latest result</th></tr></thead>
+      <tbody>{{range .}}<tr>
+        <td class="mono">T-{{.ID}}</td>
+        <td><a href="/p/{{$p.ID}}/tests/{{.ID}}">{{.Title}}</a></td>
+        <td class="mono">{{range $i, $id := .RequirementIDs}}{{if $i}}, {{end}}<a href="/p/{{$p.ID}}/requirements/{{$id}}">R-{{$id}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
+        <td>{{.StepCount}}</td>
+        <td>{{template "pill" .Status}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+    {{else}}<p class="empty">No test cases yet.</p>{{end}}
+  </section>
+  <form class="form" id="new" method="post" action="/p/{{$p.ID}}/tests">
+    <h2>New test case</h2>
+    {{template "csrf" .CSRF}}
+    <label for="t-title">Title</label>
+    <input id="t-title" name="title" maxlength="200" required>
+    <label for="t-desc">Description or preconditions</label>
+    <textarea id="t-desc" name="description" rows="3" maxlength="5000"></textarea>
+    <fieldset>
+      <legend>Covers requirements</legend>
+      {{$pre := .Data.Preselect}}
+      {{range .Data.Requirements}}
+      <label class="check"><input type="checkbox" name="requirement_id" value="{{.ID}}"{{if eq .ID $pre}} checked{{end}}> <span class="mono">R-{{.ID}}</span> {{.Title}}</label>
+      {{else}}<p class="hint">No requirements yet. You can link them later.</p>{{end}}
+    </fieldset>
+    <button class="btn">Create, then add steps</button>
+  </form>
+</div>
+{{end}}

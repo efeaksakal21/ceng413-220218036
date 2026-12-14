@@ -129,7 +129,7 @@ func (a *App) requireUser(h http.HandlerFunc) http.HandlerFunc {
 
 func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !a.cfg.AuthEnabled() {
-		a.render(w, r, http.StatusOK, "login.html", pageData{Title: "login.title"})
+		a.render(w, r, http.StatusOK, "login.html", pageData{Title: "Sign-in"})
 		return
 	}
 	next := safeNext(r.URL.Query().Get("next"), "/app")

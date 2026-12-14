@@ -1,0 +1,45 @@
+{{define "content"}}
+{{$p := .Project}}{{$f := .Data.Filter}}
+<div class="page-head"><h1>Requirements</h1></div>
+<form class="filters" method="get" action="/p/{{$p.ID}}/requirements" role="search">
+  <label>Search <input type="search" name="q" value="{{$f.Query}}" placeholder="Title or text"></label>
+  <label>Epic
+    <select name="epic"><option value="">Any</option>
+      {{range .Data.Epics}}<option value="{{.ID}}"{{if eq .ID $f.EpicID}} selected{{end}}>{{.Title}}</option>{{end}}
+    </select></label>
+  <label>Priority
+    <select name="priority"><option value="">Any</option>
+      {{range .Data.Priorities}}<option value="{{.}}"{{if eq . $f.Priority}} selected{{end}}>{{label .}}</option>{{end}}
+    </select></label>
+  <label>Status
+    <select name="status"><option value="">Any</option>
+      {{range .Data.Statuses}}<option value="{{.}}"{{if eq . $f.Status}} selected{{end}}>{{label .}}</option>{{end}}
+    </select></label>
+  <button class="btn-small">Filter</button>
+  <a href="/p/{{$p.ID}}/requirements">Clear</a>
+</form>
+<div class="split">
+  <section>{{template "reqTable" .Data.Requirements}}</section>
+  {{with .Data.Epics}}
+  <form class="form" method="post" action="/p/{{$p.ID}}/requirements">
+    <h2>New requirement</h2>
+    {{template "csrf" $.CSRF}}
+    <label for="r-epic">Epic</label>
+    <select id="r-epic" name="epic_id" required>
+      {{range .}}<option value="{{.ID}}"{{if eq .ID $f.EpicID}} selected{{end}}>{{.Title}}</option>{{end}}
+    </select>
+    <label for="r-title">Title</label>
+    <input id="r-title" name="title" maxlength="200" required placeholder="The user can …">
+    <label for="priority">Priority</label>
+    {{template "prioSelect" ""}}
+    <label for="r-desc">Description</label>
+    <textarea id="r-desc" name="description" rows="3" maxlength="5000"></textarea>
+    <label for="r-acc">Acceptance criteria <span class="hint">one per line</span></label>
+    <textarea id="r-acc" name="acceptance" rows="4" maxlength="5000"></textarea>
+    <button class="btn">Add requirement</button>
+  </form>
+  {{else}}
+  <div class="notice">Requirements live under an epic. <a href="/p/{{$p.ID}}">Add an epic first</a>.</div>
+  {{end}}
+</div>
+{{end}}

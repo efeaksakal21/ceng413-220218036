@@ -1,13 +1,33 @@
-{{/* Original seal: three columns under a pediment inside a double ring. Not a university logo. */}}
-{{define "seal"}}<svg class="seal" width="{{.}}" height="{{.}}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-  <circle cx="32" cy="32" r="31" fill="#ffffff"/>
-  <circle cx="32" cy="32" r="29" fill="#0b1f3f" stroke="#b3123b" stroke-width="2"/>
-  <circle cx="32" cy="32" r="24.5" fill="none" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="1.6 1.6"/>
-  <path d="M17 24 L32 15 L47 24 Z" fill="#ffffff"/>
-  <rect x="17" y="25" width="30" height="2.5" fill="#ffffff"/>
-  <rect x="20" y="29" width="5" height="15" fill="#ffffff"/>
-  <rect x="29.5" y="29" width="5" height="15" fill="#ffffff"/>
-  <rect x="39" y="29" width="5" height="15" fill="#ffffff"/>
-  <rect x="17" y="45" width="30" height="2.5" fill="#ffffff"/>
-  <rect x="15" y="48.5" width="34" height="2" fill="#b3123b"/>
-</svg>{{end}}
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.}}">{{end}}
+
+{{define "pill"}}<span class="pill pill-{{.}}">{{label .}}</span>{{end}}
+
+{{define "prio"}}<span class="prio prio-{{.}}">{{label .}}</span>{{end}}
+
+{{define "prioSelect"}}<select id="priority" name="priority" required>
+  <option value="high"{{if eq . "high"}} selected{{end}}>High</option>
+  <option value="medium"{{if or (eq . "medium") (eq . "")}} selected{{end}}>Medium</option>
+  <option value="low"{{if eq . "low"}} selected{{end}}>Low</option>
+</select>{{end}}
+
+{{define "counts"}}<span class="counts" aria-label="{{.Total}} requirements">
+  <span class="c c-verified" title="Verified">{{.Verified}}</span>
+  <span class="c c-failed" title="Failed">{{.Failed}}</span>
+  <span class="c c-waiting" title="Waiting for tests">{{.Waiting}}</span>
+</span>{{end}}
+
+{{define "reqTable"}}{{with .}}
+<table class="table">
+  <thead><tr><th>ID</th><th>Requirement</th><th>Epic</th><th>Priority</th><th>Tests</th><th>Status</th></tr></thead>
+  <tbody>
+  {{range .}}<tr>
+    <td class="mono">R-{{.ID}}</td>
+    <td><a href="/p/{{.ProjectID}}/requirements/{{.ID}}">{{.Title}}</a></td>
+    <td>{{.EpicTitle}}</td>
+    <td>{{template "prio" .Priority}}</td>
+    <td>{{.TestCount}}</td>
+    <td>{{template "pill" .Status}}</td>
+  </tr>{{end}}
+  </tbody>
+</table>
+{{else}}<p class="empty">No requirements match.</p>{{end}}{{end}}

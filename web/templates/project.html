@@ -1,0 +1,70 @@
+{{define "content"}}
+{{$p := .Project}}{{$csrf := .CSRF}}
+<div class="page-head">
+  <h1>{{$p.Name}}</h1>
+  <form method="post" action="/p/{{$p.ID}}/archive">
+    {{template "csrf" $csrf}}
+    {{if $p.Archived}}<input type="hidden" name="archived" value="0"><button class="btn-small">Unarchive</button>
+    {{else}}<input type="hidden" name="archived" value="1"><button class="btn-small btn-quiet">Archive project</button>{{end}}
+  </form>
+</div>
+{{with $p.Description}}<p class="lead">{{.}}</p>{{end}}
+
+<section class="summary">
+  <h2>Requirement status</h2>
+  <div class="stats">
+    <div class="stat s-verified"><b>{{.Data.Board.Verified}}</b> verified</div>
+    <div class="stat s-failed"><b>{{.Data.Board.Failed}}</b> failed</div>
+    <div class="stat s-waiting"><b>{{.Data.Board.Waiting}}</b> waiting for tests</div>
+  </div>
+</section>
+
+<div class="split">
+  <section>
+    <h2>Epics</h2>
+    {{with .Data.Epics}}
+    <table class="table">
+      <thead><tr><th>Epic</th><th>Priority</th></tr></thead>
+      <tbody>
+      {{range .}}<tr><td><a href="/p/{{$p.ID}}/epics/{{.ID}}">{{.Title}}</a></td><td>{{template "prio" .Priority}}</td></tr>{{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="empty">No epics yet. Add one, then write requirements under it.</p>{{end}}
+
+    <h2>Sprints</h2>
+    {{with .Data.Sprints}}
+    <table class="table">
+      <thead><tr><th>Sprint</th><th>State</th><th>Requirements</th></tr></thead>
+      <tbody>
+      {{range .}}<tr><td><a href="/p/{{$p.ID}}/sprints/{{.ID}}">{{.Name}}</a></td><td>{{template "pill" .State}}</td><td>{{template "counts" .Board}}</td></tr>{{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="empty">No sprints yet. <a href="/p/{{$p.ID}}/sprints">Plan one</a>.</p>{{end}}
+  </section>
+
+  <div class="stack">
+    <form class="form" method="post" action="/p/{{$p.ID}}/epics">
+      <h2>New epic</h2>
+      {{template "csrf" $csrf}}
+      <label for="e-title">Title</label>
+      <input id="e-title" name="title" maxlength="200" required>
+      <label for="priority">Priority</label>
+      {{template "prioSelect" ""}}
+      <label for="e-desc">Description</label>
+      <textarea id="e-desc" name="description" rows="3" maxlength="5000"></textarea>
+      <button class="btn">Add epic</button>
+    </form>
+    <details class="form">
+      <summary>Edit project</summary>
+      <form method="post" action="/p/{{$p.ID}}">
+        {{template "csrf" $csrf}}
+        <label for="p-name">Name</label>
+        <input id="p-name" name="name" value="{{$p.Name}}" maxlength="120" required>
+        <label for="p-desc">Description</label>
+        <textarea id="p-desc" name="description" rows="3" maxlength="5000">{{$p.Description}}</textarea>
+        <button class="btn">Save</button>
+      </form>
+    </details>
+  </div>
+</div>
+{{end}}

@@ -1,14 +1,20 @@
 # FEATURES
 
-| Capability | Status | Owner (code) | Depends on | Notes |
+FR ranges follow the term project brief. Handlers are in `tracker.go`, queries in
+`internal/store/store.go`, status rules in `internal/status/status.go`.
+
+| FR | Capability | Status | Owner (code) | Notes |
 |---|---|---|---|---|
-| Probes `/healthz`, `/readyz` | done | `main.go` `routes()` | none | registered before auth, always 200 |
-| Landing (hero, console, intro) | done | `handlers.go` `handleHome`, `web/templates/home.html`, `web/static/js/console.js` | none | console lines in `i18n.go` `consoleLines`, fake data |
-| Header / seal / faculty strip / footer | done | `web/templates/layout.html`, `partials.html`, `web/static/css/site.css` | none | secondary nav hidden ≤1200px |
-| TR/EN i18n | done | `i18n.go` | none | `?lang=` → `lang` cookie → `tr` |
-| AI chat | done | `llm.go`, `web/templates/chat.html`, `web/static/js/chat.js` | `VK_LLM_*` + SSO | 503 + "AI not configured" when unset; "needs sign-in" when SSO is off |
-| Contact form | done | `mail.go`, `web/templates/mail.html` | `VK_MAIL_*`, `CONTACT_TO` + SSO | CSRF double-submit + honeypot; disabled when SSO is off |
-| Control panel | done | `handlers.go` `components()`, `web/templates/app.html` | env presence | names only, never values |
-| SSO login/logout | done | `auth.go`, `session.go` | `VK_AUTH_URL`, `VK_AUTH_PATH` (+`VK_APP_URL`, `SESSION_SECRET`) | protects `/chat`, `/mail`, `/app`, `/api/*`; landing stays public |
-| Self-hosted fonts | done | `web/static/fonts/`, `site.css` | none | OFL licence in `fonts/OFL.txt` |
-| Container image | done | `Dockerfile`, `.dockerignore` | none | non-root 65532, HEALTHCHECK `/healthz` |
+| 01–04 | Create, edit, archive / unarchive projects; epics with priority | done | `listProjects`, `updateProject`, `archiveProject`, `createEpic`, `updateEpic`; `projects.html`, `project.html`, `epic.html` | archived project is read-only (POSTs redirect with a notice) |
+| 05–08 | Requirements under an epic with acceptance criteria; edit; filter by epic, priority, status, text; linked tests on the requirement page | done | `createRequirement`, `updateRequirement`, `listRequirements`, `showRequirement`; `requirements.html`, `requirement.html` | status filter applied after status is derived |
+| 09–13 | Test cases linked to one or more requirements; ordered steps (add, edit, delete, move up/down); copy a test case; edit and delete | done | `createTest`, `updateTest`, `copyTest`, `deleteTest`, `addStep`, `updateStep`, `deleteStep`, `moveStep`; `tests.html`, `testcase.html` | copy keeps steps and links, not runs |
+| 14–17 | Sprints: create, edit, add / remove requirements, state planned → active → closed | done | `createSprint`, `updateSprint`, `addToSprint`, `removeFromSprint`, `sprintState`; `sprints.html`, `sprint.html` | |
+| 18–21 | Run a test, set each step to passed / failed / not run with a note; derived test and requirement status | done | `startRun`, `showRun`, `setStepResult`; `run.html`; `internal/status` | a run snapshots the steps that exist when it starts |
+| 22–23 | Sprint board by status, refreshing itself | done | `showSprint`, `sprintBoard`; `sprint.html` (`board` block), `web/static/js/board.js` | polls every 4 s while the tab is visible |
+| 24 | Run history per test case | done | `ListRuns`; `testcase.html` | newest first, last 100 |
+| — | Probes `/healthz` (process) and `/readyz` (database) | done | `main.go` | readyz 503 until migrations ran |
+| — | SSO login / logout (optional) | done | `auth.go`, `session.go` | gates every page when on |
+| — | CSRF protection on every form | done | `web.go` `checkCSRF` | double-submit cookie |
+| — | Roles (QA cannot delete a requirement → 403) | not started | | optional |
+| — | Evidence attachments | not started | | optional; would need object storage to survive restarts |
+| — | AI helpers | not started | | optional |

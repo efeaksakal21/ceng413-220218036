@@ -1,0 +1,30 @@
+{{define "content"}}
+{{$p := .Project}}{{$t := .Data.Test}}{{$r := .Data.Run}}{{$csrf := .CSRF}}{{$choices := .Data.Choices}}
+{{$base := printf "/p/%d/tests/%d/runs/%d" $p.ID $t.ID $r.ID}}
+<p class="back"><a href="/p/{{$p.ID}}/tests/{{$t.ID}}">← T-{{$t.ID}} {{$t.Title}}</a></p>
+<div class="page-head">
+  <h1>Run #{{$r.ID}}</h1>
+  {{template "pill" $r.Status}}
+</div>
+<p class="meta">Started {{date $r.CreatedAt}}{{with $r.ExecutedBy}} by {{.}}{{end}}. Any failed step fails the test; it passes when every step passes.</p>
+<ol class="steps run">
+  {{range .Data.Results}}
+  <li class="step result-{{.Result}}" id="step-{{.ID}}">
+    <div class="step-head">
+      <span class="step-no">{{.Position}}</span>
+      <div class="step-text"><p>{{.Action}}</p>{{with .Expected}}<p class="expected"><b>Expected:</b> {{.}}</p>{{end}}</div>
+      {{template "pill" .Result}}
+    </div>
+    <form method="post" action="{{$base}}/steps/{{.ID}}" class="result-form">
+      {{template "csrf" $csrf}}
+      <label class="note">Note or evidence <input name="note" value="{{.Note}}" maxlength="2000" placeholder="What did you see?"></label>
+      <div class="choices" role="group" aria-label="Result for step {{.Position}}">
+        {{$cur := .Result}}
+        {{range $choices}}<button name="result" value="{{.}}" class="choice choice-{{.}}"{{if eq . $cur}} aria-pressed="true"{{end}}>{{label .}}</button>{{end}}
+      </div>
+    </form>
+  </li>
+  {{else}}<li class="empty">This run has no steps.</li>
+  {{end}}
+</ol>
+{{end}}

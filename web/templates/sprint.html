@@ -1,0 +1,61 @@
+{{define "content"}}
+{{$p := .Project}}{{$s := .Data.Sprint}}{{$csrf := .CSRF}}{{$base := printf "/p/%d/sprints/%d" $p.ID $s.ID}}
+<p class="back"><a href="/p/{{$p.ID}}/sprints">← Sprints</a></p>
+<div class="page-head">
+  <h1>{{$s.Name}}</h1>
+  <form method="post" action="{{$base}}/state" class="states" aria-label="Sprint state">
+    {{template "csrf" $csrf}}
+    {{range .Data.States}}<button name="state" value="{{.}}" class="state"{{if eq . $s.State}} aria-pressed="true"{{end}}>{{label .}}</button>{{end}}
+  </form>
+</div>
+{{with $s.Goal}}<p class="lead">{{.}}</p>{{end}}
+
+<div id="board" data-src="{{.Data.BoardURL}}" aria-live="polite">{{template "board" .}}</div>
+
+<div class="split">
+  {{with .Data.Available}}
+  <form class="form" method="post" action="{{$base}}/add">
+    <h2>Add requirements</h2>
+    {{template "csrf" $csrf}}
+    <fieldset>
+      {{range .}}<label class="check"><input type="checkbox" name="requirement_id" value="{{.ID}}"> <span class="mono">R-{{.ID}}</span> {{.Title}} {{template "pill" .Status}}</label>{{end}}
+    </fieldset>
+    <button class="btn">Add to sprint</button>
+  </form>
+  {{else}}<p class="empty">Every requirement of this project is already in this sprint.</p>{{end}}
+  <details class="form">
+    <summary>Edit sprint</summary>
+    <form method="post" action="{{$base}}">
+      {{template "csrf" $csrf}}
+      <label for="sp-name">Name</label>
+      <input id="sp-name" name="name" value="{{$s.Name}}" maxlength="120" required>
+      <label for="sp-goal">Goal</label>
+      <textarea id="sp-goal" name="goal" rows="3" maxlength="2000">{{$s.Goal}}</textarea>
+      <button class="btn">Save</button>
+    </form>
+  </details>
+</div>
+<script src="/static/js/board.js" defer></script>
+{{end}}
+
+{{define "board"}}{{$p := .Project}}{{$s := .Data.Sprint}}{{$csrf := .CSRF}}
+<div class="board-head">
+  <span>{{$s.Board.Total}} requirements</span>
+  <span class="live-dot" title="This board refreshes itself">live</span>
+</div>
+<div class="board">
+  {{range .Data.Columns}}
+  <section class="column col-{{.Status}}">
+    <h2>{{label .Status}} <span class="count">{{len .Requirements}}</span></h2>
+    {{range .Requirements}}
+    <article class="ticket">
+      <a href="/p/{{$p.ID}}/requirements/{{.ID}}"><span class="mono">R-{{.ID}}</span> {{.Title}}</a>
+      <div class="ticket-meta">{{template "prio" .Priority}} · {{.TestCount}} test{{if ne .TestCount 1}}s{{end}}
+        {{if $csrf}}<form method="post" action="/p/{{$p.ID}}/sprints/{{$s.ID}}/remove" class="inline">{{template "csrf" $csrf}}<input type="hidden" name="requirement_id" value="{{.ID}}"><button class="link" aria-label="Remove R-{{.ID}} from sprint">Remove</button></form>{{end}}
+      </div>
+    </article>
+    {{else}}<p class="column-empty">None</p>{{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}

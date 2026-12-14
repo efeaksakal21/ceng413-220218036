@@ -1,0 +1,23 @@
+{{define "content"}}
+{{$p := .Project}}{{$e := .Data.Epic}}
+<p class="back"><a href="/p/{{$p.ID}}">← Overview</a></p>
+<div class="page-head"><h1>{{$e.Title}}</h1>{{template "prio" $e.Priority}}</div>
+{{with $e.Description}}<p class="lead">{{.}}</p>{{end}}
+<div class="split">
+  <section>
+    <div class="page-head"><h2>Requirements</h2><a href="/p/{{$p.ID}}/requirements?epic={{$e.ID}}">Add or filter</a></div>
+    {{template "reqTable" (.Data.Requirements)}}
+  </section>
+  <form class="form" method="post" action="/p/{{$p.ID}}/epics/{{$e.ID}}">
+    <h2>Edit epic</h2>
+    {{template "csrf" .CSRF}}
+    <label for="e-title">Title</label>
+    <input id="e-title" name="title" value="{{$e.Title}}" maxlength="200" required>
+    <label for="priority">Priority</label>
+    {{template "prioSelect" $e.Priority}}
+    <label for="e-desc">Description</label>
+    <textarea id="e-desc" name="description" rows="4" maxlength="5000">{{$e.Description}}</textarea>
+    <button class="btn">Save</button>
+  </form>
+</div>
+{{end}}
